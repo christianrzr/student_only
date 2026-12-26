@@ -155,12 +155,7 @@ class ClassroomViewModel @Inject constructor(
     }
 
     fun handleConsentResult(context: Context, resultCode: Int, data: Intent?) {
-        if (resultCode != Activity.RESULT_OK) {
-            _syncing.value = false
-            _error.value = "Google sign-in was cancelled."
-            return
-        }
-        when (val outcome = ClassroomAuth.parseResult(context, data)) {
+        when (val outcome = ClassroomAuth.parseResult(context, resultCode, data)) {
             is ClassroomAuthOutcome.Authorized -> {
                 _syncing.value = true
                 _error.value = null

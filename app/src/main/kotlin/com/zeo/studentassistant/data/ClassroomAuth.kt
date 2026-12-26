@@ -91,13 +91,17 @@ object ClassroomAuth {
         }
     }
 
-    fun parseResult(context: Context, data: Intent?): ClassroomAuthOutcome {
+    fun parseResult(context: Context, resultCode: Int, data: Intent?): ClassroomAuthOutcome {
         if (data == null) {
-            return ClassroomAuthOutcome.Failed("Google authorization didn't return a result.")
+            return ClassroomAuthOutcome.Failed(cancelledChecklistMessage(resultCode))
         }
         return try {
             val result = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
-            result.toOutcome()
+            if (resultCode != Activity.RESULT_OK && result.accessToken.isNullOrBlank()) {
+                ClassroomAuthOutcome.Failed(cancelledChecklistMessage(resultCode))
+            } else {
+                result.toOutcome()
+            }
         } catch (e: ApiException) {
             ClassroomAuthOutcome.Failed(friendlyMessage(e))
         } catch (e: Exception) {
@@ -172,12 +176,21 @@ object ClassroomAuth {
         )
     }
 
+    private fun cancelledChecklistMessage(resultCode: Int): String =
+        "Google sign-in was cancelled (result $resultCode). If you tried to log in and it closed right away, " +
+            "check Settings → OAuth setup details: verify your Google Cloud Android OAuth client has package " +
+            "com.zeo.studentassistant and this build's SHA-1, your email is added under OAuth Test Users, " +
+            "and your school Workspace account doesn't block third-party apps."
+
     private fun friendlyMessage(error: ApiException): String = when (error.statusCode) {
-        CommonStatusCodes.CANCELED -> "Google sign-in was cancelled."
+        CommonStatusCodes.CANCELED ->
+            "Google sign-in was cancelled (code 16). If you completed login and still see this, verify this " +
+                "build's SHA-1 in Google Cloud Console, add your email as an OAuth Test User, and check whether " +
+                "a school Workspace admin blocks third-party Classroom apps."
         CommonStatusCodes.NETWORK_ERROR -> "Network error while contacting Google. Check your connection."
         CommonStatusCodes.DEVELOPER_ERROR ->
-            "OAuth isn't configured for this app build yet. In Google Cloud Console, enable the Google Classroom API " +
-                "and add an Android OAuth client for package com.zeo.studentassistant with this build's SHA-1 (see Settings)."
+            "OAuth isn't configured for this app build yet (code 10). In Google Cloud Console, enable the Google " +
+                "Classroom API and add an Android OAuth client for package com.zeo.studentassistant with this build's SHA-1 (see Settings)."
         CommonStatusCodes.SIGN_IN_REQUIRED -> "Please connect your Google account again."
         else -> "Google authorization failed (code ${error.statusCode}). ${error.statusMessage.orEmpty()}".trim()
     }
