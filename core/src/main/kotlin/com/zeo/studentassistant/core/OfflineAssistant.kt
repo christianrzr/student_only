@@ -13,7 +13,12 @@ object OfflineAssistant {
     private val dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
     private val timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
-    fun respond(input: String, tasks: List<Task>, today: LocalDate): Reply =
+    fun respond(
+        input: String,
+        tasks: List<Task>,
+        today: LocalDate,
+        announcements: List<ClassroomItem> = emptyList(),
+    ): Reply =
         when (val command = CommandParser.parse(input, today)) {
             is Command.AddTask -> Reply(
                 text = listOfNotNull("Saved this task.", command.warning).joinToString(" "),
@@ -25,14 +30,30 @@ object OfflineAssistant {
                 ),
             )
             is Command.ListTasks -> Reply(list(command, tasks, today))
+            Command.ListAnnouncements -> Reply(listAnnouncements(announcements))
             is Command.NotAvailable -> Reply("${command.feature}: not available in this version yet. Nothing was changed.")
             Command.Unknown -> Reply(
                 "I'm running on basic offline commands and didn't understand that. Try:\n" +
                     "• add task review HCI notes tomorrow at 7pm\n" +
                     "• what's due this week?\n" +
-                    "• do I have an upcoming quiz?",
+                    "• do I have an upcoming quiz?\n" +
+                    "• show announcements",
             )
         }
+
+    private fun listAnnouncements(announcements: List<ClassroomItem>): String {
+        val items = announcements
+            .filter { it.type == ClassroomItemType.ANNOUNCEMENT }
+            .sortedByDescending { it.updatedAtMillis }
+            .take(5)
+        if (items.isEmpty()) {
+            return "No synced Classroom announcements yet. Connect Google Classroom in Inbox or Settings to sync them."
+        }
+        return "Latest Classroom announcements:\n" + items.joinToString("\n") { item ->
+            val preview = (item.body.ifBlank { item.title }).replace('\n', ' ').trim().take(120)
+            "• [${item.courseName}] $preview"
+        }
+    }
 
     fun describe(task: Task): String = buildString {
         append(task.title)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -23,9 +24,11 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -48,21 +51,39 @@ import androidx.lifecycle.viewModelScope
 import com.zeo.studentassistant.core.OfflineAssistant
 import com.zeo.studentassistant.core.Priority
 import com.zeo.studentassistant.core.Task
+import com.zeo.studentassistant.core.TaskSource
 import com.zeo.studentassistant.core.byUrgency
 import com.zeo.studentassistant.core.summarize
+import com.zeo.studentassistant.core.ClassroomItemType
+import com.zeo.studentassistant.data.ClassroomRepository
+import com.zeo.studentassistant.data.SecureSettingsStore
 import com.zeo.studentassistant.data.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
-class TasksViewModel @Inject constructor(private val repository: TaskRepository) : ViewModel() {
-    val tasks = repository.tasks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+class TasksViewModel @Inject constructor(
+    private val repository: TaskRepository,
+    classroom: ClassroomRepository,
+    settingsStore: SecureSettingsStore,
+) : ViewModel() {
+    private val started = SharingStarted.WhileSubscribed(5_000)
+
+    val tasks = repository.tasks.stateIn(viewModelScope, started, emptyList())
+    val settings = settingsStore.state
+    val announcementCount = classroom.items
+        .map { list -> list.count { it.type == ClassroomItemType.ANNOUNCEMENT } }
+        .stateIn(viewModelScope, started, 0)
+    val classworkCount = classroom.items
+        .map { list -> list.count { it.type == ClassroomItemType.ASSIGNMENT } }
+        .stateIn(viewModelScope, started, 0)
 
     /** Re-checked every minute so the dashboard rolls over at midnight. */
     val today = flow {
@@ -70,7 +91,7 @@ class TasksViewModel @Inject constructor(private val repository: TaskRepository)
             emit(LocalDate.now())
             delay(60_000)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalDate.now())
+    }.stateIn(viewModelScope, started, LocalDate.now())
 
     fun setDone(task: Task, done: Boolean) = viewModelScope.launch { repository.setDone(task.id, done) }
     fun save(task: Task) = viewModelScope.launch { repository.save(task) }
@@ -90,6 +111,7 @@ fun TaskRow(task: Task, onDone: (Boolean) -> Unit, onClick: (() -> Unit)? = null
                 task.subject.ifBlank { null },
                 task.dueDate?.let { OfflineAssistant.describe(task).substringAfterLast(" · ") },
                 "High priority".takeIf { task.priority == Priority.HIGH },
+                "Classroom".takeIf { task.source == TaskSource.CLASSROOM },
             )
             if (details.isNotEmpty()) Text(details.joinToString(" · "))
         },
@@ -117,12 +139,31 @@ private fun LazyListScope.section(
 }
 
 @Composable
-fun HomeScreen(onAskAssistant: () -> Unit, model: TasksViewModel = hiltViewModel()) {
+fun HomeScreen(
+    onAskAssistant: () -> Unit,
+    onOpenInbox: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    model: TasksViewModel = hiltViewModel(),
+) {
     val tasks by model.tasks.collectAsStateWithLifecycle()
     val today by model.today.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val announcementCount by model.announcementCount.collectAsStateWithLifecycle()
+    val classworkCount by model.classworkCount.collectAsStateWithLifecycle()
     val summary = summarize(tasks, today)
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Today") }) }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Today") },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    }
+                },
+            )
+        },
+    ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -131,6 +172,25 @@ fun HomeScreen(onAskAssistant: () -> Unit, model: TasksViewModel = hiltViewModel
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Button(onClick = onAskAssistant, modifier = Modifier.fillMaxWidth()) { Text("Ask the assistant") }
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenInbox),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text("Google Classroom", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (settings.classroomConnected) {
+                                    "$announcementCount announcements · $classworkCount assignments synced"
+                                } else {
+                                    "Connect via Google OAuth to sync announcements, classwork, and materials."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
             val done = { task: Task, value: Boolean -> model.setDone(task, value); Unit }

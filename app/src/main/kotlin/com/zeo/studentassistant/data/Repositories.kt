@@ -52,6 +52,8 @@ class TaskRepository @Inject constructor(private val dao: TaskDao) {
 
     suspend fun setDone(id: Long, done: Boolean) = dao.setDone(id, done)
     suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun findBySourceId(sourceId: String): Task? = dao.findBySourceId(sourceId)?.toModel()
+    suspend fun deleteClassroomTasks() = dao.deleteClassroomTasks()
 }
 
 @Singleton
@@ -59,6 +61,7 @@ class ChatRepository @Inject constructor(
     private val db: AppDatabase,
     private val chat: ChatDao,
     private val tasks: TaskRepository,
+    private val classroom: ClassroomRepository,
 ) {
     val conversations = chat.conversations()
     fun messages(conversationId: Long) = chat.messages(conversationId)
@@ -69,7 +72,7 @@ class ChatRepository @Inject constructor(
         val now = System.currentTimeMillis()
         val id = conversationId ?: chat.insert(ConversationEntity(title = text.take(40), updatedAt = now))
         chat.insert(MessageEntity(conversationId = id, fromUser = true, text = text, createdAt = now))
-        val reply = OfflineAssistant.respond(text, tasks.all(), LocalDate.now())
+        val reply = OfflineAssistant.respond(text, tasks.all(), LocalDate.now(), classroom.allItems())
         val taskId = reply.newTask?.let { tasks.add(it) }
         chat.insert(MessageEntity(conversationId = id, fromUser = false, text = reply.text, taskId = taskId, createdAt = now))
         chat.touch(id, now)

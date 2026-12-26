@@ -58,4 +58,5 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.viewmodel.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.play.services.auth)
 }

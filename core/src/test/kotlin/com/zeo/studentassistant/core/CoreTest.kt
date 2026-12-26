@@ -92,4 +92,43 @@ class CoreTest {
         assertEquals(listOf("now"), s.today.map { it.title })
         assertEquals(listOf("soon"), s.upcoming.map { it.title })
     }
+
+    @Test fun classroomAssignmentConvertsToTaskAndRespectsSubmissionState() {
+        val item = ClassroomItem(
+            id = "ASSIGNMENT:c1:a1",
+            courseId = "c1",
+            courseName = "HCI 101",
+            type = ClassroomItemType.ASSIGNMENT,
+            title = "Wireframe Draft",
+            dueDate = today.plusDays(2),
+            submissionState = "TURNED_IN",
+        )
+        val task = item.toTask()
+        assertEquals(TaskSource.CLASSROOM, task.source)
+        assertEquals("HCI 101", task.subject)
+        assertEquals("Wireframe Draft", task.title)
+        assertEquals(today.plusDays(2), task.dueDate)
+        assertTrue(task.done)
+        assertTrue(item.matchesQuery("wireframe"))
+        assertTrue(item.matchesQuery("hci"))
+    }
+
+    @Test fun assistantListsSyncedAnnouncements() {
+        assertEquals(Command.ListAnnouncements, CommandParser.parse("show announcements", today))
+        val emptyReply = OfflineAssistant.respond("any announcements?", emptyList(), today)
+        assertTrue(emptyReply.text.contains("No synced Classroom announcements"))
+
+        val announcement = ClassroomItem(
+            id = "ANNOUNCEMENT:c1:n1",
+            courseId = "c1",
+            courseName = "CS 201",
+            type = ClassroomItemType.ANNOUNCEMENT,
+            title = "Room change",
+            body = "Class moves to Lab 3 tomorrow.",
+            updatedAtMillis = 1000L,
+        )
+        val reply = OfflineAssistant.respond("show announcements", emptyList(), today, listOf(announcement))
+        assertTrue(reply.text.contains("CS 201"))
+        assertTrue(reply.text.contains("Lab 3"))
+    }
 }

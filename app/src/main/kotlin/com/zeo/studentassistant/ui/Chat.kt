@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -144,11 +145,15 @@ private val suggestions = listOf(
     "What's due today?",
     "What's due this week?",
     "Do I have an upcoming quiz?",
+    "Show announcements",
     "Add task review notes tomorrow at 7pm",
 )
 
 @Composable
-fun ChatScreen(model: ChatViewModel = hiltViewModel()) {
+fun ChatScreen(
+    onOpenSettings: () -> Unit = {},
+    model: ChatViewModel = hiltViewModel(),
+) {
     val messages by model.messages.collectAsStateWithLifecycle()
     val conversations by model.conversations.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
@@ -199,6 +204,7 @@ fun ChatScreen(model: ChatViewModel = hiltViewModel()) {
                             IconButton(onClick = { confirmingDelete = true }) { Icon(Icons.Default.Delete, "Delete chat") }
                         }
                     }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Settings") }
                 },
             )
         },

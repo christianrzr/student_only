@@ -18,6 +18,7 @@ sealed interface Command {
     ) : Command
 
     data class ListTasks(val range: Range, val kind: Kind) : Command
+    data object ListAnnouncements : Command
     data class NotAvailable(val feature: String) : Command
     data object Unknown : Command
 }
@@ -35,7 +36,8 @@ object CommandParser {
     )
     private val reminder = Regex("""\b(remind me|set (?:a |an )?(?:reminder|alarm)|create (?:a |an )?(?:reminder|alarm)|pahinumdom|paalala)""", options)
     private val note = Regex("""^\s*(?:add|create|new|make)\s+(?:a\s+)?note\b""", options)
-    private val summarizeRequest = Regex("""\b(summari[sz]e|announcements?)\b""", options)
+    private val summarizeRequest = Regex("""\bsummari[sz]e\b""", options)
+    private val announcementsRequest = Regex("""\bannouncements?\b""", options)
     private val question = Regex("""\b(what|what's|whats|show|list|find|any|do i have|unsa|unsay|ano|anong|naa|naay|mayroon|meron)\b""", options)
     private val subjectOfQuestion = Regex("""\b(tasks?|assignments?|quiz(?:zes)?|exams?|examinations?|deadlines?|due|overdue)\b""", options)
 
@@ -54,7 +56,8 @@ object CommandParser {
         addPrefix.find(text)?.let { return parseAdd(text.substring(it.range.last + 1), today) }
         if (reminder.containsMatchIn(text)) return Command.NotAvailable("Reminders and alarms")
         if (note.containsMatchIn(text)) return Command.NotAvailable("Creating notes from chat (use the Notes tab)")
-        if (summarizeRequest.containsMatchIn(text)) return Command.NotAvailable("Announcements and summaries")
+        if (summarizeRequest.containsMatchIn(text)) return Command.NotAvailable("AI summaries")
+        if (announcementsRequest.containsMatchIn(text) && question.containsMatchIn(text)) return Command.ListAnnouncements
         if (question.containsMatchIn(text) && subjectOfQuestion.containsMatchIn(text)) return parseList(text.lowercase())
         return Command.Unknown
     }
