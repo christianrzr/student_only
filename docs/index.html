@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Assistant</title>
+  <style>
+    :root {
+      --bg: #fafaf8;
+      --card: #ffffff;
+      --text: #1c2421;
+      --muted: #52605b;
+      --accent: #2f5d50;
+      --accent-soft: #d5e8e0;
+      --border: #dfe5e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 48px 20px 64px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 2.1rem;
+      line-height: 1.2;
+    }
+    p.lead {
+      font-size: 1.08rem;
+      color: var(--muted);
+      margin: 0 0 28px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+      color: var(--accent);
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    li { margin-bottom: 8px; }
+    a { color: var(--accent); }
+    footer {
+      margin-top: 32px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">Android App · Local-First</span>
+    <h1>Student Assistant</h1>
+    <p class="lead">
+      A privacy-first Android organizer that brings your Google Classroom announcements,
+      classwork, materials, tasks, and notes together in one place—stored directly on your device.
+    </p>
+
+    <section class="card">
+      <h2>Key Features</h2>
+      <ul>
+        <li><strong>Google Classroom Sync (Read-Only):</strong> View your enrolled classes, announcements, assignments, classwork materials, due dates, submission statuses, and grades.</li>
+        <li><strong>Tasks &amp; Today Dashboard:</strong> Automatically or manually track Classroom assignments alongside personal tasks, organized by overdue, due today, and upcoming.</li>
+        <li><strong>Notes &amp; Offline Assistant:</strong> Keep subject notes and query your upcoming tasks or announcements using on-device commands.</li>
+        <li><strong>Encrypted BYOK Settings:</strong> Optionally store your own AI provider API keys locally, encrypted with Android Keystore (AES-256-GCM).</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>How Google Classroom Data Is Used</h2>
+      <p>
+        Student Assistant connects to Google Classroom using read-only OAuth 2.0 scopes solely to display
+        your coursework and announcements inside the app on your device. There is no developer backend server,
+        and your Classroom data is never sold, shared for advertising, or uploaded to third parties.
+      </p>
+      <p>
+        Read our full <a href="privacy.html">Privacy Policy</a> for details on scopes, local storage,
+        and how to disconnect or delete your data.
+      </p>
+    </section>
+
+    <footer>
+      <strong>Support &amp; Contact:</strong>
+      <a href="mailto:romanozchristian@gmail.com">romanozchristian@gmail.com</a> ·
+      <a href="privacy.html">Privacy Policy</a>
+    </footer>
+  </main>
+</body>
+</html>
