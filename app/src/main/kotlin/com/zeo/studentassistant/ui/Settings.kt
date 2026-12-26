@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,10 +64,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.zeo.studentassistant.data.AppUpdateChecker
 import com.zeo.studentassistant.data.ClassroomAuth
 import com.zeo.studentassistant.data.ClassroomAuthOutcome
 import com.zeo.studentassistant.data.ClassroomRepository
 import com.zeo.studentassistant.data.SecureSettingsStore
+import com.zeo.studentassistant.data.UpdateCheckResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +84,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsStore: SecureSettingsStore,
     private val classroom: ClassroomRepository,
+    private val updateChecker: AppUpdateChecker,
 ) : ViewModel() {
     private val started = SharingStarted.WhileSubscribed(5_000)
 
@@ -88,6 +92,25 @@ class SettingsViewModel @Inject constructor(
     val courseCount = classroom.courses.map { it.size }.stateIn(viewModelScope, started, 0)
     val itemCount = classroom.items.map { it.size }.stateIn(viewModelScope, started, 0)
     val signingSha1: String? = settingsStore.signingSha1()
+    val currentVersion: String = updateChecker.currentVersionName()
+
+    private val _checkingUpdate = MutableStateFlow(false)
+    val checkingUpdate = _checkingUpdate.asStateFlow()
+
+    private val _updateResult = MutableStateFlow<UpdateCheckResult?>(null)
+    val updateResult = _updateResult.asStateFlow()
+
+    fun checkForUpdates() {
+        if (_checkingUpdate.value) return
+        _checkingUpdate.value = true
+        viewModelScope.launch {
+            try {
+                _updateResult.value = updateChecker.checkForUpdate()
+            } finally {
+                _checkingUpdate.value = false
+            }
+        }
+    }
 
     private val _busy = MutableStateFlow(false)
     val busy = _busy.asStateFlow()
@@ -265,6 +288,8 @@ fun SettingsScreen(
     val busy by model.busy.collectAsStateWithLifecycle()
     val feedback by model.feedback.collectAsStateWithLifecycle()
     val error by model.error.collectAsStateWithLifecycle()
+    val checkingUpdate by model.checkingUpdate.collectAsStateWithLifecycle()
+    val updateResult by model.updateResult.collectAsStateWithLifecycle()
 
     var showOAuthSetup by rememberSaveable { mutableStateOf(false) }
     var showDisconnectDialog by remember { mutableStateOf(false) }
@@ -510,7 +535,72 @@ fun SettingsScreen(
                 )
             }
 
-            // Section 3: Privacy & Data
+            // Section 3: App Updates
+            item {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("App Updates", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Installed version: v${model.currentVersion}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        when (val result = updateResult) {
+                            is UpdateCheckResult.UpdateAvailable -> {
+                                Text(
+                                    "New version available: v${result.info.latestVersion}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            is UpdateCheckResult.UpToDate -> {
+                                Text(
+                                    "You're on the latest version.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            is UpdateCheckResult.Unavailable -> {
+                                Text(
+                                    result.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            null -> Unit
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = model::checkForUpdates, enabled = !checkingUpdate) {
+                                if (checkingUpdate) {
+                                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(if (checkingUpdate) "Checking…" else "Check for updates")
+                            }
+                            val available = (updateResult as? UpdateCheckResult.UpdateAvailable)?.info
+                            if (available != null) {
+                                Button(
+                                    onClick = {
+                                        val url = available.apkDownloadUrl ?: available.releaseUrl
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        } catch (_: Exception) {
+                                        }
+                                    },
+                                ) {
+                                    Text(if (available.apkDownloadUrl != null) "Download APK" else "View release")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 4: Privacy & Data
             item {
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(
