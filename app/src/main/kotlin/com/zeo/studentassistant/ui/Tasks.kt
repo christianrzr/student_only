@@ -1,5 +1,11 @@
 package com.zeo.studentassistant.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -100,22 +106,32 @@ class TasksViewModel @Inject constructor(
 
 @Composable
 fun TaskRow(task: Task, onDone: (Boolean) -> Unit, onClick: (() -> Unit)? = null) {
-    ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        leadingContent = { Checkbox(checked = task.done, onCheckedChange = onDone) },
-        headlineContent = {
-            Text(task.title, textDecoration = if (task.done) TextDecoration.LineThrough else null)
-        },
-        supportingContent = {
-            val details = listOfNotNull(
-                task.subject.ifBlank { null },
-                task.dueDate?.let { OfflineAssistant.describe(task).substringAfterLast(" Â· ") },
-                "High priority".takeIf { task.priority == Priority.HIGH },
-                "Classroom".takeIf { task.source == TaskSource.CLASSROOM },
-            )
-            if (details.isNotEmpty()) Text(details.joinToString(" Â· "))
-        },
-    )
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .animateContentSize().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Checkbox(checked = task.done, onCheckedChange = onDone)
+            }
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(task.title, style = MaterialTheme.typography.bodyLarge,
+                    textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                    color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                val details = listOfNotNull(
+                    task.subject.ifBlank { null },
+                    task.dueDate?.let { OfflineAssistant.describe(task).substringAfterLast(" · ") },
+                    "High priority".takeIf { task.priority == Priority.HIGH },
+                    "Classroom".takeIf { task.source == TaskSource.CLASSROOM },
+                )
+                if (details.isNotEmpty()) Text(details.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 private fun LazyListScope.section(
@@ -143,6 +159,7 @@ fun HomeScreen(
     onAskAssistant: () -> Unit,
     onOpenInbox: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onNewTask: () -> Unit = {},
     model: TasksViewModel = hiltViewModel(),
 ) {
     val tasks by model.tasks.collectAsStateWithLifecycle()
@@ -151,61 +168,91 @@ fun HomeScreen(
     val announcementCount by model.announcementCount.collectAsStateWithLifecycle()
     val classworkCount by model.classworkCount.collectAsStateWithLifecycle()
     val summary = summarize(tasks, today)
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Today") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+    val greeting = when (LocalTime.now().hour) {
+        in 5..11 -> "Good morning"
+        in 12..17 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(MinawIcons.mark, null, tint = MaterialTheme.colorScheme.primary)
+                        Text("Minaw", style = MaterialTheme.typography.titleMedium)
                     }
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "${summary.today.size} due today Â· ${summary.overdue.size} overdue Â· ${summary.upcoming.size} in the next 7 days",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Button(onClick = onAskAssistant, modifier = Modifier.fillMaxWidth()) { Text("Ask the assistant") }
-                    OutlinedCard(
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenInbox),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text("Google Classroom", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                if (settings.classroomConnected) {
-                                    "$announcementCount announcements Â· $classworkCount assignments synced"
-                                } else {
-                                    "Connect via Google OAuth to sync announcements, classwork, and materials."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    IconButton(onClick = onOpenSettings) { Icon(MinawIcons.settings, "Settings") }
+                }
+                Text(greeting, style = MaterialTheme.typography.headlineLarge)
+                Text(today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Due Today" to summary.today.size, "Overdue" to summary.overdue.size,
+                    "Upcoming 7d" to summary.upcoming.size).forEach { (label, count) ->
+                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(count.toString(), style = MaterialTheme.typography.headlineMedium,
+                                color = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            Text(label, style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-            val done = { task: Task, value: Boolean -> model.setDone(task, value); Unit }
-            section("Overdue", summary.overdue, done)
-            section("Due today", summary.today, done)
-            section("Coming up", summary.upcoming, done)
+        }
+        item {
+            Surface(Modifier.fillMaxWidth().clickable(onClick = if (settings.classroomConnected) onOpenInbox else onOpenSettings),
+                color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(MinawIcons.inbox(), null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Classroom Pulse", style = MaterialTheme.typography.titleMedium)
+                        Text(if (settings.classroomConnected) "$announcementCount announcements · $classworkCount assignments"
+                            else "Connect Google Classroom to see your updates",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(if (settings.classroomConnected) "Inbox" else "Connect",
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onAskAssistant, modifier = Modifier.weight(1f)) {
+                    Icon(MinawIcons.assistant(), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ask Minaw")
+                }
+                OutlinedButton(onClick = onNewTask, modifier = Modifier.weight(1f)) { Text("+ New Task") }
+            }
+        }
+        item { Text("Focused Today", style = MaterialTheme.typography.titleLarge) }
+        val focused = (summary.overdue + summary.today).distinctBy { it.id }
+        if (focused.isEmpty()) item {
+            Text("You're all caught up for today.", Modifier.padding(vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(focused, key = { it.id }) { task ->
+            TaskRow(task, { model.setDone(task, it) })
         }
     }
 }
 
 @Composable
-fun TasksScreen(model: TasksViewModel = hiltViewModel()) {
+fun TasksScreen(startNewTask: Boolean = false, model: TasksViewModel = hiltViewModel()) {
     val tasks by model.tasks.collectAsStateWithLifecycle()
     // The id survives rotation; 0 means a new task and null means the editor is closed.
-    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(if (startNewTask) 0L else null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Tasks") }) },

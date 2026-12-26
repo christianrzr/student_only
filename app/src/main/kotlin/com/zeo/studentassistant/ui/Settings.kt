@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +42,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -125,6 +134,8 @@ class SettingsViewModel @Inject constructor(
         _feedback.value = null
         _error.value = null
     }
+
+    fun setAppearance(mode: String, palette: String) = settingsStore.setAppearance(mode, palette)
 
     fun setAutoImportTasks(enabled: Boolean) {
         settingsStore.setClassroomAutoImportTasks(enabled)
@@ -314,7 +325,17 @@ fun SettingsScreen(
             .setPrimaryClip(ClipData.newPlainText(label, value))
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(error, feedback) {
+        val message = error ?: feedback
+        if (message != null) {
+            snackbar.showSnackbar(message, withDismissAction = true)
+            model.clearMessages()
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
@@ -331,40 +352,38 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (error != null || feedback != null) {
-                item {
-                    Surface(
-                        color = if (error != null) {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        },
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                error ?: feedback.orEmpty(),
-                                color = if (error != null) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = model::clearMessages) { Text("OK") }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Appearance", style = MaterialTheme.typography.titleLarge)
+                    Text("Mode", style = MaterialTheme.typography.labelLarge)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf("System", "Light", "Dark").forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                selected = settings.appearanceMode == mode,
+                                onClick = { model.setAppearance(mode, settings.accentPalette) },
+                                shape = SegmentedButtonDefaults.itemShape(index, 3),
+                            ) { Text(mode) }
                         }
                     }
+                    Text("Accent color", style = MaterialTheme.typography.labelLarge)
+                    accentNames.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { palette ->
+                                FilterChip(
+                                    selected = settings.accentPalette == palette,
+                                    onClick = { model.setAppearance(settings.appearanceMode, palette) },
+                                    label = { Text(palette) },
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider()
                 }
             }
 
             // Section 1: Google Classroom OAuth
             item {
-                ElevatedCard(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -537,7 +556,7 @@ fun SettingsScreen(
 
             // Section 3: App Updates
             item {
-                OutlinedCard(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -600,16 +619,24 @@ fun SettingsScreen(
                 }
             }
 
+            item {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("About Minaw", style = MaterialTheme.typography.titleMedium)
+                    Text("Minaw · Student Assistant", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
             // Section 4: Privacy & Data
             item {
-                OutlinedCard(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("Privacy & Data", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Cloud backup is disabled (allowBackup=false). All tasks, notes, Classroom cache, and " +
+                            "Minaw keeps tasks, notes, Classroom cache, and " +
                                 "encrypted API keys stay on this device.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -770,7 +797,7 @@ private fun ProviderKeyCard(
     var modelName by remember(savedModel) { mutableStateOf(savedModel) }
     var reveal by rememberSaveable { mutableStateOf(false) }
 
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -821,7 +848,7 @@ private fun OpenAiCompatibleCard(
     var modelName by remember(savedModel) { mutableStateOf(savedModel) }
     var reveal by rememberSaveable { mutableStateOf(false) }
 
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -881,7 +908,7 @@ private fun SimpleKeyCard(
     var value by remember(savedValue) { mutableStateOf(savedValue) }
     var reveal by rememberSaveable { mutableStateOf(false) }
 
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -34,6 +34,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -256,46 +260,38 @@ fun InboxScreen(
         }
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(error, statusMessage) {
+        val message = error ?: statusMessage
+        if (message != null) {
+            snackbar.showSnackbar(message, withDismissAction = true)
+            model.clearBanner()
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Classroom") },
+                title = { Text("Inbox") },
                 actions = {
                     if (settings.classroomConnected) {
                         IconButton(onClick = ::connectAndSync, enabled = !syncing) {
                             if (syncing) {
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             } else {
-                                Icon(Icons.Default.Refresh, contentDescription = "Sync Classroom")
+                                Icon(MinawIcons.sync, contentDescription = "Sync Classroom")
                             }
                         }
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        Icon(MinawIcons.settings, contentDescription = "Settings")
                     }
                 },
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (error != null) {
-                StatusBanner(
-                    message = error!!,
-                    isError = true,
-                    actionLabel = if (settings.classroomConnected) "Reconnect" else null,
-                    onAction = ::connectAndSync,
-                    onDismiss = model::clearBanner,
-                )
-            } else if (statusMessage != null) {
-                StatusBanner(
-                    message = statusMessage!!,
-                    isError = false,
-                    actionLabel = null,
-                    onAction = null,
-                    onDismiss = model::clearBanner,
-                )
-            }
-
             if (!settings.classroomConnected && items.isEmpty()) {
                 DisconnectedClassroomState(
                     syncing = syncing,
@@ -441,17 +437,12 @@ private fun DisconnectedClassroomState(
     onOpenSettings: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        ElevatedCard(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    Icons.Default.AccountCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(40.dp),
-                )
+                Icon(MinawIcons.empty, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
                 Text("Connect Google Classroom", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "Sign in with Google OAuth (read-only) to sync your classes, announcements, assignments, " +
@@ -508,7 +499,7 @@ private fun ClassroomItemCard(
         ClassroomItemType.MATERIAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    OutlinedCard(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggleExpand),

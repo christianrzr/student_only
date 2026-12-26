@@ -172,7 +172,7 @@ fun ChatScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Assistant")
+                        Text("Minaw")
                         Text(
                             (if (online) "Online" else "Offline") + " · basic on-device commands",
                             style = MaterialTheme.typography.labelSmall,
@@ -204,7 +204,7 @@ fun ChatScreen(
                             IconButton(onClick = { confirmingDelete = true }) { Icon(Icons.Default.Delete, "Delete chat") }
                         }
                     }
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Settings") }
+                    IconButton(onClick = onOpenSettings) { Icon(MinawIcons.settings, "Settings") }
                 },
             )
         },
@@ -216,6 +216,7 @@ fun ChatScreen(
                         Modifier.align(Alignment.Center).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        Icon(MinawIcons.assistant(), null, tint = MaterialTheme.colorScheme.primary)
                         Text("What do you need to get done?", style = MaterialTheme.typography.headlineSmall)
                         suggestions.forEach { prompt ->
                             SuggestionChip(onClick = { model.send(prompt) {} }, label = { Text(prompt) })

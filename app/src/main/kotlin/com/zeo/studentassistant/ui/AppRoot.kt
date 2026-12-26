@@ -50,12 +50,12 @@ class AppUpdateViewModel @Inject constructor(
 
 private const val SETTINGS_ROUTE = "settings"
 
-private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
-    HOME("home", "Home", Icons.Default.Home),
-    INBOX("inbox", "Inbox", Icons.Default.Email),
-    TASKS("tasks", "Tasks", Icons.AutoMirrored.Filled.List),
-    NOTES("notes", "Notes", Icons.Default.Create),
-    ASSISTANT("assistant", "Assistant", Icons.Default.Face),
+private enum class Destination(val route: String, val label: String, val icon: (Boolean) -> ImageVector) {
+    HOME("home", "Home", MinawIcons::home),
+    INBOX("inbox", "Inbox", MinawIcons::inbox),
+    TASKS("tasks", "Tasks", MinawIcons::tasks),
+    NOTES("notes", "Notes", MinawIcons::notes),
+    ASSISTANT("assistant", "Assistant", MinawIcons::assistant),
 }
 
 @Composable
@@ -89,9 +89,9 @@ fun AppRoot(updateModel: AppUpdateViewModel = hiltViewModel()) {
                 NavigationBar {
                     Destination.entries.forEach { d ->
                         NavigationBarItem(
-                            selected = route == d.route,
+                            selected = route == d.route || (d == Destination.TASKS && route == "tasks/new"),
                             onClick = { open(d) },
-                            icon = { Icon(d.icon, contentDescription = null) },
+                            icon = { Icon(d.icon(route == d.route || (d == Destination.TASKS && route == "tasks/new")), contentDescription = null) },
                             label = { Text(d.label) },
                         )
                     }
@@ -109,12 +109,14 @@ fun AppRoot(updateModel: AppUpdateViewModel = hiltViewModel()) {
                     onAskAssistant = { open(Destination.ASSISTANT) },
                     onOpenInbox = { open(Destination.INBOX) },
                     onOpenSettings = ::openSettings,
+                    onNewTask = { nav.navigate("tasks/new") },
                 )
             }
             composable(Destination.INBOX.route) {
                 InboxScreen(onOpenSettings = ::openSettings)
             }
             composable(Destination.TASKS.route) { TasksScreen() }
+            composable("tasks/new") { TasksScreen(startNewTask = true) }
             composable(Destination.NOTES.route) { NotesScreen() }
             composable(Destination.ASSISTANT.route) {
                 ChatScreen(onOpenSettings = ::openSettings)

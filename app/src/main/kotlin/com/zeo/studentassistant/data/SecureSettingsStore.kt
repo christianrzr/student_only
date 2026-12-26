@@ -20,6 +20,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class SettingsSnapshot(
+    val appearanceMode: String = "System",
+    val accentPalette: String = "Sage",
     val nvidiaApiKey: String = "",
     val nvidiaModel: String = DEFAULT_NVIDIA_MODEL,
     val geminiApiKey: String = "",
@@ -92,6 +94,13 @@ class SecureSettingsStore @Inject constructor(
     fun setClassroomLastSyncAt(timestampMillis: Long) {
         synchronized(lock) {
             prefs.edit().putLong(PREF_CLASSROOM_LAST_SYNC, timestampMillis).apply()
+            _state.value = loadSnapshot()
+        }
+    }
+
+    fun setAppearance(mode: String, palette: String) {
+        synchronized(lock) {
+            prefs.edit().putString("appearance_mode", mode).putString("accent_palette", palette).apply()
             _state.value = loadSnapshot()
         }
     }
@@ -206,6 +215,8 @@ class SecureSettingsStore @Inject constructor(
     fun signingSha1(): String? = computeAppSigningSha1(context)
 
     private fun loadSnapshot(): SettingsSnapshot = SettingsSnapshot(
+        appearanceMode = prefs.getString("appearance_mode", "System") ?: "System",
+        accentPalette = prefs.getString("accent_palette", "Sage") ?: "Sage",
         nvidiaApiKey = decrypt(KEY_NVIDIA_API),
         nvidiaModel = prefs.getString(PREF_NVIDIA_MODEL, SettingsSnapshot.DEFAULT_NVIDIA_MODEL)
             ?: SettingsSnapshot.DEFAULT_NVIDIA_MODEL,
